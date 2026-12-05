@@ -1,0 +1,182 @@
+/* Считалка — тёплая «бумажная» тема (как в «Корзинке»): мягкий тёмно-голубой акцент, крупные цифры */
+/* Шрифт Golos Text (SIL OFL 1.1, fonts/OFL.txt) — лежит в приложении, работает без интернета */
+@font-face{font-family:"Golos Text";font-style:normal;font-weight:400 700;font-display:swap;
+  src:url(fonts/golos-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Golos Text";font-style:normal;font-weight:400 700;font-display:swap;
+  src:url(fonts/golos-latin.woff2) format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{
+  color-scheme:light dark;
+  --bg:#f2eee5;--bg-2:#e9e4d8;
+  --card:#fffdf8;--card-2:#f7f3ea;
+  --ink:#1c2420;--ink-2:#3d4740;--muted:#6c736c;
+  --line:rgba(58,48,28,.11);--line-2:rgba(58,48,28,.06);
+  --accent:#2c4d6e;--accent-2:#3b6489;--accent-3:#5a84ab;
+  --soft:#e2e9f0;--soft-2:#d2dde9;
+  --seg-on:var(--card); /* выбранный пункт переключателя «Всё / Еда / Для дома» */
+  --tomato:#cf4f3c;--green:#2f8a4c;--amber:#a8691f;--amber-soft:#f4e6cf;
+  --hdr:linear-gradient(165deg,#3a5f84 0%,#2d4c6c 55%,#233c57 100%);
+  --btn:linear-gradient(180deg,#41698f 0%,#2f5072 100%);
+  --sh-1:0 1px 1px rgba(46,36,16,.04),0 2px 6px -2px rgba(46,36,16,.10);
+  --sh-2:0 1px 2px rgba(46,36,16,.05),0 8px 24px -10px rgba(46,36,16,.22);
+  --hi:inset 0 1px 0 rgba(255,255,255,.7);
+  --r:16px;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#11151a;--bg-2:#0c0f13;
+    --card:#1a2028;--card-2:#212831;
+    --ink:#ecf0f4;--ink-2:#c8d0d9;--muted:#98a2ae;
+    --line:rgba(220,230,245,.09);--line-2:rgba(220,230,245,.05);
+    --accent:#7aa5d1;--accent-2:#93b8de;--accent-3:#adcbea;
+    --soft:#1d2836;--soft-2:#263547;
+    --seg-on:#34465b;
+    --tomato:#ef7563;--green:#6cc68a;--amber:#e0a35a;--amber-soft:#2e2619;
+    --hdr:linear-gradient(165deg,#25405d 0%,#1d334b 60%,#172a3e 100%);
+    --btn:linear-gradient(180deg,#4f7aa6 0%,#3c628b 100%);
+    --sh-1:0 1px 2px rgba(0,0,0,.35);
+    --sh-2:0 10px 28px -12px rgba(0,0,0,.6);
+    --hi:inset 0 1px 0 rgba(255,255,255,.05);
+  }
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;background:var(--bg)}
+body{margin:0;min-height:100dvh;color:var(--ink);background:var(--bg);
+  font:15px/1.45 "Golos Text",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  overflow-x:clip;-webkit-tap-highlight-color:transparent}
+/* Фон — отдельный неподвижный слой: при прокрутке не перерисовывается (background-attachment:fixed тормозит) */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(120% 60% at 110% -10%,color-mix(in srgb,var(--soft) 80%,transparent) 0,transparent 60%),
+    radial-gradient(90% 50% at -20% 110%,color-mix(in srgb,var(--amber-soft) 70%,transparent) 0,transparent 60%),
+    linear-gradient(180deg,var(--bg) 0%,var(--bg-2) 100%)}
+button,input,textarea,select{font:inherit;color:inherit}
+a{color:var(--accent-2)}
+a.btn{text-decoration:none}
+
+/* Шапка */
+.top{position:sticky;top:0;z-index:6;display:flex;align-items:center;justify-content:space-between;
+  padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;background:var(--hdr);color:#fff;
+  box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 6px 18px -12px rgba(10,20,35,.7)}
+.top h1{margin:0;font-size:20px;font-weight:650;letter-spacing:-.01em;text-shadow:0 1px 0 rgba(0,0,0,.15)}
+.icon-btn{width:44px;height:44px;border:0;border-radius:14px;background:rgba(255,255,255,.08);color:#fff;
+  display:grid;place-items:center;cursor:pointer;transition:background .15s}
+.icon-btn:active{background:rgba(255,255,255,.2)}
+.icon-btn[hidden]{display:none}
+
+main{max-width:560px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+
+/* Кнопки */
+.btn{border:1px solid color-mix(in srgb,var(--accent-2) 14%,transparent);border-radius:13px;min-height:48px;padding:0 16px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--soft) 60%,var(--card)) 0%,var(--soft) 100%);color:var(--accent);
+  font-weight:600;font-size:16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  box-shadow:var(--hi),0 1px 2px rgba(46,36,16,.05);transition:transform .12s,filter .12s}
+.btn.primary{background:var(--btn);color:#fff;border-color:transparent;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 6px 14px -8px color-mix(in srgb,var(--accent) 80%,transparent)}
+.btn.wide{width:100%}
+.btn.big{min-height:56px;font-size:18px;margin:4px 0 8px}
+.btn:active:not(:disabled){transform:scale(.97);filter:brightness(.97)}
+.btn:focus-visible,.key:focus-visible,.level:focus-visible,.chip:focus-visible{outline:3px solid color-mix(in srgb,var(--tomato) 80%,transparent);outline-offset:2px}
+.row{display:flex;gap:10px;margin-top:12px}
+.row.two>*{flex:1}
+
+/* Карточки */
+.card{background:var(--card);border:1px solid var(--line-2);border-radius:var(--r);padding:14px;margin:0 0 12px;box-shadow:var(--sh-1)}
+.card h2{margin:0 0 10px;font-size:17px;font-weight:650;letter-spacing:-.01em}
+.card.warn{background:var(--amber-soft);color:var(--amber)}
+.meta{color:var(--muted);font-size:13.5px;margin:8px 0 0}
+
+/* Уровни */
+.levels{display:grid;gap:8px}
+.level{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;cursor:pointer;
+  border:1.5px solid var(--line);border-radius:14px;background:var(--card-2);padding:10px 14px;min-height:56px;color:var(--ink)}
+.level b{font-size:16px;font-weight:650}
+.level span{font-size:13.5px;color:var(--muted)}
+.level.on{border-color:var(--accent-2);background:var(--soft);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent-2) 14%,transparent)}
+.level.on b{color:var(--accent)}
+
+/* Действия */
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:42px;padding:0 14px 0 10px;border-radius:21px;border:1px solid var(--line);background:var(--card);color:var(--ink-2);
+  font-size:15px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.chip i{font-style:normal;font-size:20px;width:26px;height:26px;display:grid;place-items:center;border-radius:13px;background:var(--soft)}
+.chip.on{background:var(--btn);border-color:transparent;color:#fff;box-shadow:0 4px 10px -6px color-mix(in srgb,var(--accent) 80%,transparent)}
+.chip.on i{background:rgba(255,255,255,.18)}
+
+/* Прошлые игры */
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:baseline;padding:8px 0;border-bottom:1px dashed var(--line)}
+.hist li:last-child{border-bottom:0}
+.hist .when{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.hist .what{font-size:14px;color:var(--ink-2)}
+.hist b{font-variant-numeric:tabular-nums}
+.good{color:var(--green)}
+
+/* Игра */
+.play{display:flex;flex-direction:column;gap:12px;min-height:calc(100dvh - 64px - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+.progress{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font-size:14px}
+.progress b{color:var(--ink)}
+.dots{list-style:none;margin:0;padding:0;display:flex;gap:5px}
+.dots li{width:12px;height:12px;border-radius:50%;background:var(--line);transition:background .2s}
+.dots li.cur{background:transparent;box-shadow:inset 0 0 0 2px var(--accent-2)}
+.dots li.ok{background:var(--green)}
+.dots li.bad{background:var(--tomato)}
+.task{background:var(--card);border:1px solid var(--line-2);border-radius:20px;box-shadow:var(--sh-2);padding:14px 16px 12px;
+  display:flex;flex-direction:column;align-items:center;flex:1;justify-content:center}
+.line{color:var(--muted);font-size:17px;font-variant-numeric:tabular-nums;margin-bottom:8px}
+/* Пример столбиком: знак слева между числами, числа выровнены по правому краю */
+.col{display:grid;grid-template-columns:auto auto;column-gap:14px;align-items:center;
+  font-size:clamp(34px,11vw,48px);font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:.06em}
+.col .sign{grid-row:1/3;grid-column:1;color:var(--accent-2);font-weight:500}
+.col .n{grid-column:2;text-align:right;min-width:3ch}
+.col .bar{grid-column:1/3;height:3px;border-radius:2px;background:var(--ink);margin:4px 0}
+.col .ans{min-height:1.15em;color:var(--accent)}
+.col .ans .ok{color:var(--green)}
+.col .ans .bad{color:var(--tomato);text-decoration:line-through;text-decoration-thickness:3px}
+.caret{display:inline-block;width:3px;height:.9em;margin-left:2px;background:var(--accent-2);vertical-align:-.08em;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.fb{min-height:28px;margin-top:10px;font-size:18px;font-weight:600;text-align:center}
+.fb.ok{color:var(--green)}
+.fb.bad{color:var(--tomato)}
+.fb b{font-variant-numeric:tabular-nums;font-size:22px}
+.task:has(.fb.ok){animation:ok .35s ease-out}
+.task:has(.fb.bad){animation:shake .35s ease-out}
+@keyframes ok{40%{transform:scale(1.02)}}
+@keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+
+/* Клавиатура */
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.key{min-height:clamp(52px,8.5dvh,68px);border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);
+  font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;box-shadow:var(--sh-1),var(--hi);
+  touch-action:manipulation;transition:transform .08s,background .1s}
+.key:active:not(:disabled){transform:scale(.95);background:var(--soft)}
+.key:disabled{opacity:.4;cursor:default}
+.key.fn{background:var(--card-2);color:var(--ink-2)}
+.key.primary{background:var(--btn);color:#fff;border-color:transparent}
+.key.primary:disabled{opacity:.45}
+.key#next{font-size:18px;opacity:1}
+
+/* Итог */
+.result{text-align:center;padding:22px 16px}
+.score{font-size:24px;color:var(--ink-2);font-weight:600}
+.score b{font-size:72px;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
+.result p{margin:8px 0 0;font-size:17px}
+.result .meta{font-size:14px}
+.review{list-style:none;margin:0;padding:0}
+.review li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:baseline;padding:8px 0;border-bottom:1px dashed var(--line);
+  font-size:18px;font-variant-numeric:tabular-nums}
+.review li:last-child{border-bottom:0}
+.review .no{color:var(--muted);font-size:14px}
+.review .mark{font-weight:700}
+.review li.ok .mark{color:var(--green)}
+.review li.bad .mark,.review li.bad b{color:var(--tomato)}
+.review li.bad b{text-decoration:line-through}
+.review em{font-style:normal;font-weight:700;color:var(--green)}
+
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,8px);
+  background:#22303f;color:#fff;border-radius:14px;padding:10px 16px;font-size:14px;box-shadow:var(--sh-2);
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100vw - 32px)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
