@@ -1,6 +1,6 @@
 // Считалка — примеры по математике для начальной школы
 'use strict';
-const VERSION = 3;          // номер выпуска приложения
+const VERSION = 4;          // номер выпуска приложения
 const DATA_VERSION = 1;     // номер версии структуры данных (см. CLAUDE.md)
 const LS_KEY = 'math.v1';   // не менять: по другому ключу старые данные не найдутся
 const HISTORY_MAX = 50;
@@ -66,23 +66,27 @@ const fmtDate = t => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month
 // Ответ набирается как в столбик: с последнего разряда (единиц) — каждая новая цифра встаёт слева.
 let typed = '';          // ответ, который набирается сейчас (в обычном порядке цифр)
 let nextTimer = null;    // автопереход после верного ответа
-const AUTO_NEXT_MS = 900;
+const AUTO_NEXT_MS = window.MATH_AUTO_NEXT_MS || 900; // тесты укорачивают паузу
 const MAX_LEN = 7;
-const RETRIES = 3;       // вторых попыток на всю игру: после неверного ответа можно попробовать ещё раз (одна на пример)
 
 const game = () => S.game;
 const current = () => game() && game().items[game().i];
 const finished = g => g && g.items.every(p => p.given != null);
 const score = g => g.items.filter(p => p.given === p.answer).length;
 const second = g => g.items.filter(p => p.first != null && p.given === p.answer).length; // верно со второй попытки
-// Сколько вторых попыток осталось. В играх, начатых до появления попыток, поля нет — попытки целы.
-const retriesLeft = g => Number.isInteger(g.retries) ? Math.max(0, g.retries) : RETRIES;
+// После неверного ответа у каждого примера есть ещё одна попытка
 const retrying = p => p.first != null && p.given == null; // первая попытка неверна, ждём вторую
-const RETRY_WORD = n => plural(n, 'попытка', 'попытки', 'попыток');
+// Очки: за верный ответ с первой попытки и со второй — у каждого уровня свои (LEVELS[...].points)
+const pts = g => (LEVELS[g.level] || LEVELS.easy).points;
+const earned = (g, p) => p.given !== p.answer ? 0 : pts(g)[p.first != null ? 1 : 0];
+const points = g => g.items.reduce((s, p) => s + earned(g, p), 0);
+const maxPoints = g => pts(g)[0] * g.items.length;
+const fmtPts = n => String(n).replace('.', ',');
+const ptsWord = n => Number.isInteger(n) ? plural(n, 'очко', 'очка', 'очков') : 'очка';
 
 function start() {
   clearTimeout(nextTimer);
-  S.game = { level: S.level, ops: S.ops.slice(), items: window.Problems.game(S.level, S.ops, COUNT), i: 0, retries: RETRIES, at: Date.now() };
+  S.game = { level: S.level, ops: S.ops.slice(), items: window.Problems.game(S.level, S.ops, COUNT), i: 0, at: Date.now() };
   typed = '';
   save(); render();
 }
@@ -104,9 +108,8 @@ function check() {
   if (!typed) return;
   const g = game(), p = current(), val = Number(typed);
   typed = '';
-  if (val !== p.answer && p.first == null && retriesLeft(g) > 0) {
-    p.first = val; // право второй попытки: правильный ответ пока не показываем
-    g.retries = retriesLeft(g) - 1;
+  if (val !== p.answer && p.first == null) {
+    p.first = val; // вторая попытка: правильный ответ пока не показываем
     save(); return render();
   }
   p.given = val;
@@ -127,7 +130,7 @@ function finish() {
   const g = game();
   if (g.saved) return;
   g.saved = true;
-  S.history.unshift({ at: Date.now(), level: g.level, ops: g.ops, score: score(g), total: g.items.length, second: second(g) });
+  S.history.unshift({ at: Date.now(), level: g.level, ops: g.ops, score: score(g), total: g.items.length, second: second(g), points: points(g), max: maxPoints(g) });
   S.history.length = Math.min(S.history.length, HISTORY_MAX);
   save();
 }
@@ -145,14 +148,17 @@ function render() {
 function homeView() {
   const lv = Object.entries(LEVELS).map(([k, L]) => `
     <button class="level ${S.level === k ? 'on' : ''}" data-level="${k}" role="radio" aria-checked="${S.level === k}">
-      <b>${L.name}</b><span>${L.hint}</span></button>`).join('');
+      <b>${L.name}</b><span>${L.hint}</span>
+      <span class="pts">Очки: ${fmtPts(L.points[0])} за ответ с первой попытки, ${fmtPts(L.points[1])} — со второй</span></button>`).join('');
   const NAMES = { add: 'Сложение', sub: 'Вычитание', mul: 'Умножение' };
   const ops = Object.keys(OPS).map(o => `
     <button class="chip op ${S.ops.includes(o) ? 'on' : ''}" data-op="${o}" role="checkbox" aria-checked="${S.ops.includes(o)}">
       <i>${OPS[o]}</i>${NAMES[o]}</button>`).join('');
   const hist = S.history.slice(0, 10).map(h => `
     <li><span class="when">${h.at ? fmtDate(h.at) : ''}</span><span class="what">${esc((LEVELS[h.level] || {}).name || h.level)} · ${esc(opsLabel(h.ops || []))}</span>
-      <b class="${h.score === h.total ? 'good' : ''}">${h.score ?? '?'} из ${h.total ?? COUNT}</b></li>`).join('');
+      ${h.points != null
+        ? `<b class="${h.points === h.max ? 'good' : ''}">${fmtPts(h.points)} из ${fmtPts(h.max)}</b>`
+        : `<b class="${h.score === h.total ? 'good' : ''}">${h.score ?? '?'} из ${h.total ?? COUNT}</b>`}</li>`).join('');
   return `
     <section class="card">
       <h2>Уровень</h2>
@@ -162,7 +168,7 @@ function homeView() {
       <h2>Примеры</h2>
       <div class="chips wrap">${ops}</div>
       <p class="meta">Числа и ответы — без отрицательных. Умножение — на однозначное число.
-        Если ошибся — можно попробовать ещё раз: ${RETRIES} ${plural(RETRIES, 'вторая попытка', 'вторые попытки', 'вторых попыток')} на всю игру.</p>
+        Если ошибся — можно попробовать ещё раз: на каждый пример есть вторая попытка.</p>
     </section>
     <button class="btn primary wide big" id="start">Начать · ${COUNT} примеров</button>
     ${hist ? `<section class="card"><h2>Прошлые игры</h2><ul class="hist">${hist}</ul></section>` : ''}`;
@@ -186,16 +192,15 @@ function dots(g) {
   return `<ol class="dots" aria-label="Пример ${g.i + 1} из ${g.items.length}">${g.items.map((p, i) =>
     `<li class="${p.given == null ? (i === g.i ? 'cur' : '') : p.given !== p.answer ? 'bad' : p.first != null ? 'ok2' : 'ok'}"></li>`).join('')}</ol>`;
 }
-function triesHtml(g) {
-  const n = retriesLeft(g);
-  return `<span class="tries" aria-label="Вторых попыток осталось: ${n}">${'<i class="on"></i>'.repeat(n)}${'<i></i>'.repeat(Math.max(0, RETRIES - n))}<span>${n}</span></span>`;
+function ptsHtml(g) {
+  return `<span class="tries">Очки: <b>${fmtPts(points(g))}</b></span>`;
 }
 function gameView() {
   const g = game(), p = current();
   const answered = p.given != null, right = answered && p.given === p.answer;
-  const fb = retrying(p) ? `<div class="fb retry">Ответ ${p.first} неверный. Попробуй ещё раз!<small>Осталось вторых попыток: ${retriesLeft(g)}</small></div>`
+  const fb = retrying(p) ? `<div class="fb retry">Ответ ${p.first} неверный. Попробуй ещё раз!<small>За верный ответ со второй попытки — ${fmtPts(pts(g)[1])} ${ptsWord(pts(g)[1])}</small></div>`
     : !answered ? `<div class="fb hint">${typed ? '' : 'Пиши ответ с единиц — справа налево'}</div>`
-    : right ? `<div class="fb ok">${p.first != null ? 'Верно, со второй попытки!' : 'Верно!'}</div>`
+    : right ? `<div class="fb ok">${p.first != null ? 'Верно, со второй попытки!' : 'Верно!'} <span class="plus">+${fmtPts(earned(g, p))}</span></div>`
     : `<div class="fb bad">Неверно. Правильный ответ: <b>${p.answer}</b></div>`;
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0', 'ok'].map(k => {
     if (k === 'back') return `<button class="key fn" data-key="back" aria-label="Стереть" ${answered ? 'disabled' : ''}>⌫</button>`;
@@ -206,7 +211,7 @@ function gameView() {
   }).join('');
   return `
     <div class="play">
-      <div class="progress"><span>Пример <b>${g.i + 1}</b> из ${g.items.length}</span>${triesHtml(g)}</div>
+      <div class="progress"><span>Пример <b>${g.i + 1}</b> из ${g.items.length}</span>${ptsHtml(g)}</div>
       ${dots(g)}
       <div class="task" aria-live="polite">
         <div class="line">${p.a} ${OPS[p.op]} ${p.b} = ?</div>
@@ -224,23 +229,23 @@ function updateAnswer() {
 }
 
 function resultView() {
-  const g = game(), n = score(g), total = g.items.length;
-  const msg = n === total ? 'Отлично! Все примеры решены верно.'
-    : n >= total - 2 ? 'Очень хорошо! Посмотри, где ошибка.'
-    : n >= total / 2 ? 'Хорошо, но есть ошибки. Посмотри их ниже.'
+  const g = game(), n = score(g), total = g.items.length, sum = points(g), max = maxPoints(g);
+  const msg = sum === max ? 'Отлично! Все примеры решены с первой попытки.'
+    : sum >= max * .8 ? 'Очень хорошо! Посмотри, где ошибка.'
+    : sum >= max / 2 ? 'Хорошо, но есть ошибки. Посмотри их ниже.'
     : 'Нужно ещё потренироваться. Попробуй ещё раз!';
   const rows = g.items.map((p, i) => {
     const ok = p.given === p.answer;
     const first = p.first != null ? `<s>${p.first}</s> ` : '';
     return `<li class="${ok ? 'ok' : 'bad'}${p.first != null ? ' two' : ''}"><span class="no">${i + 1}.</span>
       <span class="ex">${p.a} ${OPS[p.op]} ${p.b} = ${first}<b>${p.given}</b>${ok ? '' : ` <em>${p.answer}</em>`}</span>
-      <span class="mark">${ok ? '✓' : '✗'}</span></li>`;
+      <span class="mark">${ok ? '+' + fmtPts(earned(g, p)) : '0'}</span></li>`;
   }).join('');
   return `
     <section class="card result">
-      <div class="score"><b>${n}</b> из ${total}</div>
+      <div class="score"><b>${fmtPts(sum)}</b> из ${fmtPts(max)} ${ptsWord(max)}</div>
       <p>${msg}</p>
-      <p class="meta">${esc(LEVELS[g.level].name)} уровень · ${n} ${plural(n, 'верный ответ', 'верных ответа', 'верных ответов')}${second(g) ? `, из них со второй попытки — ${second(g)}` : ''}</p>
+      <p class="meta">${esc(LEVELS[g.level].name)} уровень · верно ${n} из ${total}${second(g) ? `, из них со второй попытки — ${second(g)}` : ''}</p>
     </section>
     <section class="card"><h2>Примеры</h2><ol class="review">${rows}</ol></section>
     <div class="row two">

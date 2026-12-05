@@ -29,6 +29,7 @@ async function open({ data } = {}) {
     await r.fulfill({ status: 200, contentType: TYPES[path.extname(fp)] || 'application/octet-stream', body: fs.readFileSync(fp) });
   });
   // данные кладём до запуска приложения (только при первом открытии: перезагрузка их не трогает)
+  await p.addInitScript(() => { window.MATH_AUTO_NEXT_MS = 150; }); // короче пауза перед следующим примером
   await p.addInitScript(([d, key]) => {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');

@@ -29,17 +29,20 @@ for (const f of fixtures) {
   });
 }
 
-test('игра, начатая до появления вторых попыток, получает все 3', async () => {
+test('старые данные: история без очков показывается как раньше, у начатой игры считаются очки', async () => {
   const data = JSON.parse(fs.readFileSync(path.join(FIX, 'data-1.json'), 'utf8'));
-  assert.equal(data.game.retries, undefined);
+  data.game.retries = 0; // поле из версии с общим запасом попыток — больше не используется
   const p = await open({ data });
-  assert.match(await p.getAttribute('.tries', 'aria-label'), /: 3$/);
+  const g = (await state(p)).game, done = g.items.filter(x => x.given === x.answer).length;
+  assert.equal(await p.textContent('.tries b'), String(done * 3).replace('.', ','), 'сложный уровень: 3 очка за ответ');
   if (await p.isVisible('#next')) await p.click('#next');
-  const g = (await state(p)).game, cur = g.items[g.i];
+  const cur = (await state(p)).game.items[(await state(p)).game.i];
   for (const d of [...String(cur.answer + 1)].reverse()) await p.click(`.key[data-key="${d}"]`);
   await p.click('#ok');
-  assert.ok(await p.isVisible('.fb.retry'));
-  assert.equal((await state(p)).game.retries, 2);
+  assert.ok(await p.isVisible('.fb.retry'), 'вторая попытка есть, хотя retries = 0');
+  p.once('dialog', d => d.accept());
+  await p.click('#quit');
+  assert.match(await p.textContent('.hist li'), new RegExp(`${data.history[0].score} из ${data.history[0].total}`));
   assert.deepEqual(p.errs, []);
 });
 
