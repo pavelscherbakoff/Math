@@ -1,7 +1,7 @@
 // Игра целиком: выбор уровня и действий, примеры по одному, ответы, итог, история.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { open, close, state, stored, items, answer } = require('./helpers');
+const { open, close, state, stored, items, answer, rev } = require('./helpers');
 
 test.after(close);
 
@@ -16,7 +16,7 @@ test('10 верных ответов — 10 из 10, игра попадает �
     assert.equal(await p.textContent('.progress span'), `Пример ${i + 1} из 10`);
     assert.equal((await p.textContent('.line')).trim(), `${list[i].a} ${{ add: '+', sub: '−', mul: '×' }[list[i].op]} ${list[i].b} = ?`);
     await answer(p, list[i].answer);
-    assert.equal(await p.textContent('.fb'), 'Верно!');
+    assert.equal(await p.textContent('.fb'), 'Верно!', `${list[i].a} ${list[i].op} ${list[i].b}`);
     if (i < 9) await p.waitForFunction(n => window.__math.state.game.i === n, i + 1); // следующий появляется сам
   }
   await p.waitForSelector('.result');
@@ -57,17 +57,29 @@ test('неверный ответ: показан правильный, даль
   assert.deepEqual(p.errs, []);
 });
 
-test('клавиатура телефона и компьютера: цифры, стереть, проверить', async () => {
+test('клавиатура телефона и компьютера: ввод с последнего разряда, стереть, проверить', async () => {
   const p = await open();
   await p.click('#start');
+  const ans = () => p.textContent('.col .ans').then(t => t.trim());
   assert.ok(await p.locator('#ok').isDisabled(), 'пустой ответ не проверяется');
-  await p.click('.key[data-key="1"]'); await p.click('.key[data-key="2"]'); await p.click('.key[data-key="back"]');
-  assert.equal((await p.textContent('.col .ans')).trim(), '1');
-  await p.keyboard.type('234'); await p.keyboard.press('Backspace');
-  assert.equal((await p.textContent('.col .ans')).trim(), '123');
-  await p.click('.key[data-key="back"]'); await p.click('.key[data-key="back"]'); await p.click('.key[data-key="back"]');
+  assert.match(await p.textContent('.fb'), /с единиц/);
+  // каждая новая цифра встаёт слева: 1, потом 2 → «21»
+  await p.click('.key[data-key="1"]'); await p.click('.key[data-key="2"]');
+  assert.equal(await ans(), '21');
+  assert.equal(await p.textContent('.fb'), '');
+  await p.click('.key[data-key="back"]'); // стирается последняя набранная цифра — левая
+  assert.equal(await ans(), '1');
+  await p.keyboard.type('234');
+  assert.equal(await ans(), '4321');
+  await p.keyboard.press('Backspace');
+  assert.equal(await ans(), '321');
+  // ноль в единицах не теряется: 0, потом 5 → «50»
+  for (let i = 0; i < 3; i++) await p.click('.key[data-key="back"]');
+  await p.keyboard.type('05');
+  assert.equal(await ans(), '50');
+  await p.click('.key[data-key="back"]'); await p.click('.key[data-key="back"]');
   const { answer: a } = (await items(p))[0];
-  await p.keyboard.type(String(a)); await p.keyboard.press('Enter');
+  await p.keyboard.type(rev(a)); await p.keyboard.press('Enter');
   assert.equal(await p.textContent('.fb'), 'Верно!');
   assert.deepEqual(p.errs, []);
 });

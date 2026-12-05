@@ -1,6 +1,6 @@
 // Считалка — примеры по математике для начальной школы
 'use strict';
-const VERSION = 1;          // номер выпуска приложения
+const VERSION = 2;          // номер выпуска приложения
 const DATA_VERSION = 1;     // номер версии структуры данных (см. CLAUDE.md)
 const LS_KEY = 'math.v1';   // не менять: по другому ключу старые данные не найдутся
 const HISTORY_MAX = 50;
@@ -63,7 +63,8 @@ const plural = (n, one, few, many) => {
 const fmtDate = t => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 // ---------- Игра ----------
-let typed = '';          // ответ, который набирается сейчас
+// Ответ набирается как в столбик: с последнего разряда (единиц) — каждая новая цифра встаёт слева.
+let typed = '';          // ответ, который набирается сейчас (в обычном порядке цифр)
 let nextTimer = null;    // автопереход после верного ответа
 const AUTO_NEXT_MS = 900;
 const MAX_LEN = 7;
@@ -89,8 +90,8 @@ function press(k) {
   const p = current();
   if (p.given != null) { if (k === 'ok') next(); return; }
   if (k === 'ok') return check();
-  if (k === 'back') typed = typed.slice(0, -1);
-  else if (/^\d$/.test(k) && typed.length < MAX_LEN) typed = (typed === '0' ? '' : typed) + k;
+  if (k === 'back') typed = typed.slice(1); // стирается последняя набранная (самая левая) цифра
+  else if (/^\d$/.test(k) && typed.length < MAX_LEN) typed = k + typed;
   updateAnswer();
 }
 function check() {
@@ -167,7 +168,7 @@ function column(p, answerHtml) {
 }
 function answerHtml(p) {
   if (p.given != null) return `<span class="${p.given === p.answer ? 'ok' : 'bad'}">${p.given}</span>`;
-  return typed ? `${typed}<i class="caret"></i>` : `<i class="caret"></i>`;
+  return `<i class="caret"></i>${typed}`;
 }
 function dots(g) {
   return `<ol class="dots" aria-label="Пример ${g.i + 1} из ${g.items.length}">${g.items.map((p, i) =>
@@ -176,7 +177,7 @@ function dots(g) {
 function gameView() {
   const g = game(), p = current();
   const answered = p.given != null, right = answered && p.given === p.answer;
-  const fb = !answered ? '<div class="fb"></div>'
+  const fb = !answered ? `<div class="fb hint">${typed ? '' : 'Пиши ответ с единиц — справа налево'}</div>`
     : right ? '<div class="fb ok">Верно!</div>'
     : `<div class="fb bad">Неверно. Правильный ответ: <b>${p.answer}</b></div>`;
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0', 'ok'].map(k => {
@@ -201,6 +202,7 @@ function updateAnswer() {
   const p = current(), el = $('.col .ans');
   if (el) el.innerHTML = answerHtml(p);
   const ok = $('#ok'); if (ok) ok.disabled = !typed;
+  const fb = $('.fb.hint'); if (fb) fb.textContent = typed ? '' : 'Пиши ответ с единиц — справа налево';
 }
 
 function resultView() {

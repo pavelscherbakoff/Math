@@ -43,10 +43,11 @@ async function open({ data } = {}) {
 const state = p => p.evaluate(() => JSON.parse(JSON.stringify(window.__math.state)));
 const stored = p => p.evaluate(k => JSON.parse(localStorage.getItem(k)), LS_KEY);
 const items = async p => (await state(p)).game.items;
-// Набрать ответ на экранной клавиатуре и нажать ✓
+// Набрать ответ на экранной клавиатуре (с последнего разряда, как в столбик) и нажать ✓
+const rev = n => [...String(n)].reverse().join('');
 async function answer(p, n) {
-  for (const d of String(n)) await p.click(`.key[data-key="${d}"]`);
+  for (const d of rev(n)) await p.click(`.key[data-key="${d}"]`);
   await p.click('#ok');
 }
 
-module.exports = { ROOT, APP, LS_KEY, launch, close, open, state, stored, items, answer };
+module.exports = { rev, ROOT, APP, LS_KEY, launch, close, open, state, stored, items, answer };
