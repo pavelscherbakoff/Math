@@ -29,6 +29,20 @@ for (const f of fixtures) {
   });
 }
 
+test('игра, начатая до появления вторых попыток, получает все 3', async () => {
+  const data = JSON.parse(fs.readFileSync(path.join(FIX, 'data-1.json'), 'utf8'));
+  assert.equal(data.game.retries, undefined);
+  const p = await open({ data });
+  assert.match(await p.getAttribute('.tries', 'aria-label'), /: 3$/);
+  if (await p.isVisible('#next')) await p.click('#next');
+  const g = (await state(p)).game, cur = g.items[g.i];
+  for (const d of [...String(cur.answer + 1)].reverse()) await p.click(`.key[data-key="${d}"]`);
+  await p.click('#ok');
+  assert.ok(await p.isVisible('.fb.retry'));
+  assert.equal((await state(p)).game.retries, 2);
+  assert.deepEqual(p.errs, []);
+});
+
 test('неизвестные поля не теряются', async () => {
   const p = await open({ data: { dataVersion: 1, level: 'easy', ops: ['add'], history: [], futureField: { x: 1 } } });
   await p.click('[data-level=medium]');

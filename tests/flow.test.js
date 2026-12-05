@@ -30,30 +30,58 @@ test('10 верных ответов — 10 из 10, игра попадает �
   assert.deepEqual(p.errs, []);
 });
 
-test('неверный ответ: показан правильный, дальше — по кнопке; в итоге ошибки видны', async () => {
+test('вторая попытка: 3 на игру, одна на пример; правильный ответ показывается после второй ошибки', async () => {
   const p = await open();
   await p.click('#start');
   const list = await items(p);
-  for (let i = 0; i < 10; i++) {
-    const wrong = i % 3 === 0;
-    await answer(p, wrong ? list[i].answer + 1 : list[i].answer);
-    if (wrong) {
-      assert.match(await p.textContent('.fb.bad'), new RegExp(`Правильный ответ: ${list[i].answer}`));
-      if (i === 0) {
-        await p.waitForTimeout(1100);
-        assert.equal((await state(p)).game.i, i, 'после ошибки пример не уходит сам');
-      }
-      assert.ok(await p.locator('.key[data-key="5"]').isDisabled());
-      await p.click('#next');
-    } else if (i < 9) await p.waitForFunction(n => window.__math.state.game.i === n, i + 1);
+  const left = async () => (await state(p)).game.retries;
+  assert.match(await p.getAttribute('.tries', 'aria-label'), /: 3$/);
+  // 1: ошибка → вторая попытка, ответ не раскрыт, пример не уходит сам → верно со второй
+  await answer(p, list[0].answer + 1);
+  const fb = await p.textContent('.fb.retry');
+  assert.match(fb, /Попробуй ещё раз/);
+  assert.match(fb, /Осталось вторых попыток: 2/);
+  assert.doesNotMatch(fb, /Правильный ответ/, 'правильный ответ не подсказан');
+  assert.equal(await p.locator('.fb.bad').count(), 0);
+  assert.equal(await p.textContent('.col .ans').then(t => t.trim()), '', 'поле ответа очищено');
+  assert.equal(await left(), 2);
+  await p.waitForTimeout(1100);
+  assert.equal((await state(p)).game.i, 0, 'после ошибки пример не уходит сам');
+  await answer(p, list[0].answer);
+  assert.equal(await p.textContent('.fb'), 'Верно, со второй попытки!');
+  await p.waitForFunction(() => window.__math.state.game.i === 1);
+  // 2: две ошибки → правильный ответ, «Дальше» по кнопке; третьей попытки нет
+  await answer(p, list[1].answer + 1);
+  assert.ok(await p.isVisible('.fb.retry'));
+  await answer(p, list[1].answer + 2);
+  assert.match(await p.textContent('.fb.bad'), new RegExp(`Правильный ответ: ${list[1].answer}`));
+  assert.ok(await p.locator('.key[data-key="5"]').isDisabled());
+  assert.equal(await left(), 1);
+  await p.click('#next');
+  // 3: последняя вторая попытка
+  await answer(p, list[2].answer + 1);
+  await answer(p, list[2].answer);
+  assert.equal(await left(), 0);
+  await p.waitForFunction(() => window.__math.state.game.i === 3);
+  assert.match(await p.getAttribute('.tries', 'aria-label'), /: 0$/);
+  // 4: попыток не осталось — сразу правильный ответ
+  await answer(p, list[3].answer + 1);
+  assert.match(await p.textContent('.fb.bad'), new RegExp(`Правильный ответ: ${list[3].answer}`));
+  await p.click('#next');
+  for (let i = 4; i < 10; i++) {
+    await answer(p, list[i].answer);
+    if (i < 9) await p.waitForFunction(n => window.__math.state.game.i === n, i + 1);
   }
   await p.waitForSelector('.result');
-  assert.match(await p.textContent('.score'), /6\s*из 10/);
-  assert.equal(await p.locator('.review li.bad').count(), 4);
-  assert.match(await p.textContent('.review li.bad'), new RegExp(`${list[0].answer + 1}\\s+${list[0].answer}`));
+  assert.match(await p.textContent('.score'), /8\s*из 10/);
+  assert.match(await p.textContent('.result .meta'), /со второй попытки — 2/);
+  assert.equal(await p.locator('.review li.bad').count(), 2);
+  assert.equal(await p.locator('.review li.two').count(), 3);
+  assert.match(await p.textContent('.review li:nth-child(2)'), new RegExp(`${list[1].answer + 1}\\s+${list[1].answer + 2}\\s+${list[1].answer}`));
+  const h = (await stored(p)).history[0];
+  assert.deepEqual([h.score, h.second], [8, 2]);
   await p.click('#again');
-  assert.equal((await state(p)).game.i, 0);
-  assert.equal((await stored(p)).history.length, 1);
+  assert.equal(await left(), 3, 'в новой игре попытки снова целы');
   assert.deepEqual(p.errs, []);
 });
 
@@ -109,6 +137,11 @@ test('игра продолжается после перезагрузки, ✕
   await answer(p, list[1].answer + 1);
   await p.reload(); await p.waitForFunction(() => window.__math);
   assert.equal(await p.textContent('.progress span'), 'Пример 2 из 10');
+  assert.ok(await p.isVisible('.fb.retry'), 'вторая попытка не пропала');
+  assert.equal((await state(p)).game.retries, 2);
+  await answer(p, list[1].answer + 2);
+  assert.ok(await p.isVisible('.fb.bad'));
+  await p.reload(); await p.waitForFunction(() => window.__math);
   assert.ok(await p.isVisible('.fb.bad'));
   await p.click('#next');
   assert.equal(await p.textContent('.progress span'), 'Пример 3 из 10');

@@ -117,10 +117,16 @@ main{max-width:560px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-i
 .play{display:flex;flex-direction:column;gap:12px;min-height:calc(100dvh - 64px - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
 .progress{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font-size:14px}
 .progress b{color:var(--ink)}
-.dots{list-style:none;margin:0;padding:0;display:flex;gap:5px}
+/* Оставшиеся вторые попытки — сердечки-кружки */
+.tries{display:inline-flex;align-items:center;gap:4px}
+.tries i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line)}
+.tries i.on{background:var(--amber);box-shadow:none}
+.tries span{margin-left:2px;font-weight:600;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.dots{list-style:none;margin:-4px 0 0;padding:0;display:flex;gap:6px;justify-content:center}
 .dots li{width:12px;height:12px;border-radius:50%;background:var(--line);transition:background .2s}
 .dots li.cur{background:transparent;box-shadow:inset 0 0 0 2px var(--accent-2)}
 .dots li.ok{background:var(--green)}
+.dots li.ok2{background:color-mix(in srgb,var(--green) 55%,var(--amber))}
 .dots li.bad{background:var(--tomato)}
 .task{background:var(--card);border:1px solid var(--line-2);border-radius:20px;box-shadow:var(--sh-2);padding:14px 16px 12px;
   display:flex;flex-direction:column;align-items:center;flex:1;justify-content:center}
@@ -140,9 +146,11 @@ main{max-width:560px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-i
 .fb.hint{font-size:15px;font-weight:500;color:var(--muted)}
 .fb.ok{color:var(--green)}
 .fb.bad{color:var(--tomato)}
+.fb.retry{color:var(--amber)}
+.fb small{display:block;font-size:14px;font-weight:500;color:var(--muted);margin-top:2px}
 .fb b{font-variant-numeric:tabular-nums;font-size:22px}
 .task:has(.fb.ok){animation:ok .35s ease-out}
-.task:has(.fb.bad){animation:shake .35s ease-out}
+.task:has(.fb.bad),.task:has(.fb.retry){animation:shake .35s ease-out}
 @keyframes ok{40%{transform:scale(1.02)}}
 @keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
 
@@ -173,6 +181,8 @@ main{max-width:560px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-i
 .review li.ok .mark{color:var(--green)}
 .review li.bad .mark,.review li.bad b{color:var(--tomato)}
 .review li.bad b{text-decoration:line-through}
+.review s{color:var(--muted);text-decoration-thickness:2px}
+.review li.ok.two .mark{color:color-mix(in srgb,var(--green) 55%,var(--amber))}
 .review em{font-style:normal;font-weight:700;color:var(--green)}
 
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,8px);
